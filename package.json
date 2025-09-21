@@ -1,0 +1,13 @@
+{
+  "name": "star-motors",
+  "version": "1.0.0",
+  "description": "Star Motors - Premium Vehicle Listings Website",
+  "main": "index.html",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "keywords": ["car", "listings", "vehicles", "star-motors"],
+  "author": "Star Motors",
+  "license": "MIT"
+}

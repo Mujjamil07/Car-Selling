@@ -1,0 +1,1137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Star Motors - Premium Vehicle Listings</title>
+    <!-- FAVICON: This sets the logo on the browser tab -->
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%230f1b34'/%3E%3Cpolygon points='50,15 61.8,45.4 97.5,45.4 67.8,68.6 79.6,102 50,80 20.4,102 32.2,68.6 2.5,45.4 38.2,45.4' fill='white'/%3E%3C/svg%3E">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+    <!-- Styling -->
+    <style>
+        body {
+            background-color: #F8F7F4; /* Warm neutral background */
+            font-family: 'Inter', sans-serif;
+        }
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 400px;
+            }
+        }
+        .nav-active {
+            color: #ffffff;
+            font-weight: 600;
+            border-bottom: 2px solid #3b82f6;
+        }
+        .admin-nav-active {
+            background-color: #eef2ff;
+            color: #3b82f6;
+            font-weight: 600;
+        }
+        .fade-in {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .form-section {
+            background-color: white;
+            padding: 1.5rem;
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            margin-bottom: 2rem;
+        }
+        .hero-gradient {
+            background: linear-gradient(135deg, #f0f9ff 0%, #fefce8 100%);
+        }
+        /* Loading spinner */
+        .loader {
+            border: 5px solid #f3f3f3;
+            border-top: 5px solid #3498db;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 2rem auto;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="text-gray-800">
+
+    <div id="app" class="container mx-auto p-4 sm:p-6 lg:p-8">
+        
+        <!-- Header & Navigation -->
+        <header id="main-header" class="flex flex-wrap justify-between items-center mb-8 p-4 rounded-b-xl bg-[#0f1b34]">
+            <div class="cursor-pointer flex items-center" onclick="app.navigateTo('dashboard')">
+                 <svg class="h-12 w-12 mr-2" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <linearGradient id="starGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" style="stop-color:#ffffff;stop-opacity:1" />
+                            <stop offset="100%" style="stop-color:#d1d5db;stop-opacity:1" />
+                        </linearGradient>
+                    </defs>
+                    <polygon points="50,2 61.8,35.4 97.5,35.4 67.8,58.6 79.6,92 50,70 20.4,92 32.2,58.6 2.5,35.4 38.2,35.4" fill="url(#starGradient)"/>
+                </svg>
+                <div class="flex flex-col">
+                    <span class="text-3xl font-bold text-white tracking-wider">NEW STAR</span>
+                    <span class="text-sm font-semibold text-gray-400 tracking-[0.2em]">MOTORS</span>
+                </div>
+            </div>
+            <nav id="main-nav" class="flex items-center space-x-4 sm:space-x-6 text-lg text-gray-300">
+                <a href="#" data-view="dashboard" class="py-2 transition-colors duration-300 hover:text-white nav-active">Dashboard</a>
+                <a href="#" data-view="listings" class="py-2 transition-colors duration-300 hover:text-white">Listings</a>
+                <button id="admin-login-btn" onclick="app.navigateTo('adminLogin')" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-5 rounded-lg transition duration-300">
+                    Admin Login
+                </button>
+                <div id="admin-controls" class="hidden items-center space-x-4">
+                     <button onclick="app.logout()" class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold py-2 px-5 rounded-lg transition duration-300">
+                         Logout
+                     </button>
+                </div>
+            </nav>
+        </header>
+
+        <main id="main-content">
+            <!-- Dynamic content will be injected here -->
+            <div class="text-center p-10">Initializing application...</div>
+        </main>
+
+        <!-- Delete Confirmation Modal -->
+        <div id="delete-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center z-50 fade-in">
+            <div class="bg-white p-8 rounded-xl shadow-2xl text-center w-full max-w-md">
+                <h2 id="delete-modal-title" class="text-2xl font-bold mb-4">Are you sure?</h2>
+                <p id="delete-modal-text" class="text-gray-600 mb-8">This action cannot be undone.</p>
+                <div class="flex justify-center space-x-4">
+                    <button onclick="app.cancelDelete()" class="bg-gray-300 hover:bg-gray-400 text-gray-800 font-bold py-3 px-8 rounded-lg transition duration-300">
+                        Cancel
+                    </button>
+                    <button id="confirm-delete-btn" class="bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-8 rounded-lg transition duration-300">
+                        Delete
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const App = function() {
+            // --- SUPABASE SETUP ---
+            // These keys have been updated with your project details.
+            const SUPABASE_URL = 'https://gqubydqufuhqevvskvvf.supabase.co';
+            const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdxdWJ5ZHF1ZnVocWV2dnNrdnZmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTM5NjcwMjAsImV4cCI6MjA2OTU0MzAyMH0.tLSjHMZj5KhxSgYy-BHOS1W9EdG5aXQYvjDlWnIZTb8';
+            
+            let supabase;
+            try {
+                 supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+            } catch (e) {
+                console.error("Supabase client initialization failed:", e);
+                // The UI will show an error message in the init function.
+            }
+
+            // --- STATE MANAGEMENT & HELPERS ---
+            let debounceTimeout; // For debouncing search input
+
+            let state = {
+                user: null,
+                cars: [],
+                inquiries: [],
+                currentView: 'dashboard',
+                adminView: 'overview',
+                selectedCarId: null,
+                itemToDelete: null,
+                searchTerm: '',
+                brandFilter: 'All',
+                fuelTypeFilter: 'All',
+                sortBy: 'Newest',
+                layoutView: 'grid',
+                loginError: null,
+                charts: {},
+                isLoading: true, // To show a loader while fetching initial data
+            };
+
+            const ALL_FEATURES = ['Air Conditioning', 'Power Steering', 'Power Windows', 'ABS', 'Airbags', 'Alloy Wheels', 'Bluetooth', 'GPS Navigation', 'Reverse Camera', 'Sunroof', 'Leather Seats', 'Automatic Climate Control', 'Keyless Entry', 'Push Button Start', 'Cruise Control', 'Parking Sensors', 'Music System', 'USB Charging', 'Central Locking', 'Child Safety Locks'];
+
+            // --- TEMPLATES / VIEWS ---
+            const templates = {
+                // Loading spinner template
+                loader: () => `<div class="loader"></div>`,
+                // Admin layout wrapper
+                adminLayout: (content) => {
+                    const carCount = state.cars.length;
+                    const inquiryCount = state.inquiries.length;
+                    return `
+                        <div class="fade-in">
+                             <div class="flex justify-between items-center mb-6">
+                                 <h2 class="text-3xl font-bold text-gray-900">Star Motors <span class="text-base font-normal text-gray-500">Admin</span></h2>
+                                 <div class="flex items-center space-x-4">
+                                     <button onclick="app.logout()" class="bg-white border border-gray-300 hover:bg-gray-100 text-gray-800 font-semibold py-2 px-4 rounded-lg transition duration-300 text-sm flex items-center space-x-2">
+                                         <span>Logout</span>
+                                         <span>→</span>
+                                     </button>
+                                 </div>
+                             </div>
+                             <div class="flex items-center space-x-2 border-b mb-6">
+                                 <button onclick="app.setAdminView('overview')" class="px-4 py-2 rounded-t-lg flex items-center space-x-2 ${state.adminView === 'overview' ? 'admin-nav-active border-b-0 bg-white' : 'hover:bg-gray-100'}"><span>📊</span> <span>Overview</span></button>
+                                 <button onclick="app.setAdminView('listings')" class="px-4 py-2 rounded-t-lg flex items-center space-x-2 ${state.adminView === 'listings' ? 'admin-nav-active border-b-0 bg-white' : 'hover:bg-gray-100'}"><span>🚗</span> <span>Cars (${carCount})</span></button>
+                                 <button onclick="app.setAdminView('inquiries')" class="px-4 py-2 rounded-t-lg flex items-center space-x-2 ${state.adminView === 'inquiries' ? 'admin-nav-active border-b-0 bg-white' : 'hover:bg-gray-100'}"><span>💬</span> <span>Contacts (${inquiryCount})</span></button>
+                             </div>
+                             ${content}
+                        </div>
+                    `;
+                },
+                // Admin overview dashboard
+                adminOverview: () => {
+                    const totalCars = state.cars.length;
+                    const featuredCars = state.cars.filter(c => c.featured).length;
+                    const totalInquiries = state.inquiries.length;
+                    const newInquiries = state.inquiries.filter(i => i.status === 'new').length;
+                    const recentCars = state.cars.slice(0, 5);
+                    const recentInquiries = state.inquiries.slice(0, 5);
+
+                    return templates.adminLayout(`
+                        <div>
+                            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                                <div class="form-section p-6"><h4 class="text-gray-500">Total Cars</h4><p class="text-3xl font-bold">${totalCars}</p><p class="text-sm text-gray-400">${totalCars} active listings</p></div>
+                                <div class="form-section p-6"><h4 class="text-gray-500">Featured Cars</h4><p class="text-3xl font-bold">${featuredCars}</p><p class="text-sm text-gray-400">Premium listings</p></div>
+                                <div class="form-section p-6"><h4 class="text-gray-500">New Inquiries</h4><p class="text-3xl font-bold">${newInquiries}</p><p class="text-sm text-gray-400">Pending responses</p></div>
+                                <div class="form-section p-6"><h4 class="text-gray-500">Total Inquiries</h4><p class="text-3xl font-bold">${totalInquiries}</p><p class="text-sm text-gray-400">All time</p></div>
+                            </div>
+                            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                                <div class="form-section">
+                                    <h3 class="text-xl font-semibold mb-4">Recent Cars</h3>
+                                    <div class="space-y-4">
+                                        ${recentCars.map(car => `
+                                            <div class="flex justify-between items-center">
+                                                <div>
+                                                    <p class="font-semibold">${car.make} ${car.model}</p>
+                                                    <p class="text-sm text-gray-500">₹${car.price.toLocaleString('en-IN')} • ${new Date(car.created_at).toLocaleDateString('en-GB')}</p>
+                                                </div>
+                                                <span class="px-3 py-1 text-xs font-semibold text-green-800 bg-green-100 rounded-full">${car.status}</span>
+                                            </div>
+                                        `).join('')}
+                                    </div>
+                                </div>
+                                <div class="form-section">
+                                    <h3 class="text-xl font-semibold mb-4">Recent Inquiries</h3>
+                                    <div class="space-y-4">
+                                        ${recentInquiries.map(inq => `
+                                            <div class="flex justify-between items-center">
+                                                <div>
+                                                    <p class="font-semibold">${inq.customerName}</p>
+                                                    <p class="text-sm text-gray-500">${inq.customerEmail} • ${new Date(inq.created_at).toLocaleDateString('en-GB')}</p>
+                                                </div>
+                                                <span class="px-3 py-1 text-xs font-semibold text-blue-800 bg-blue-100 rounded-full">${inq.status}</span>
+                                            </div>
+                                        `).join('')}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `);
+                },
+                // Public dashboard view
+                dashboard: () => {
+                    const featuredCars = state.cars.filter(c => c.featured);
+                    return `
+                        <div class="fade-in">
+                            <div class="hero-gradient rounded-xl p-8 md:p-12 text-center mb-8">
+                                <h2 class="text-5xl font-bold text-gray-900">Find Your Perfect Car</h2>
+                                <p class="text-lg text-gray-600 mt-2 max-w-2xl mx-auto">Browse our collection of quality vehicles. From budget-friendly options to luxury cars, find the perfect match for your needs.</p>
+                                <div class="mt-6 max-w-xl mx-auto relative">
+                                    <input type="text" id="search-input" placeholder="Search by brand, model, or location..." onkeyup="app.handleSearch(this.value)"
+                                        class="w-full p-4 pl-12 bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm">
+                                    <span class="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">⚲</span>
+                                </div>
+                            </div>
+                            
+                            <div class="bg-white p-6 rounded-xl shadow-lg mb-12">
+                                <h3 class="text-2xl font-bold mb-4 text-left">Average Price by Make</h3>
+                                <div class="chart-container">
+                                    <canvas id="price-chart"></canvas>
+                                </div>
+                            </div>
+
+                            <h3 class="text-3xl font-bold mb-6 text-center">Featured Listings</h3>
+                            <div id="featured-listings" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                                ${featuredCars.length ? featuredCars.map(car => templates.carCard(car)).join('') : '<p class="col-span-full text-gray-500">No featured cars available.</p>'}
+                            </div>
+                            <button onclick="app.navigateTo('listings')" class="mt-8 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-lg transition duration-300 text-lg block mx-auto">View All Listings</button>
+                        </div>
+                    `;
+                },
+                // Car listings view
+                listings: () => {
+                    let filteredCars = [...state.cars];
+                    if (state.searchTerm) {
+                        // FIX: This logic is now more robust against null or undefined data
+                        filteredCars = filteredCars.filter(car => {
+                            const searchTerm = state.searchTerm.toLowerCase();
+                            const make = car.make ? car.make.toLowerCase() : '';
+                            const model = car.model ? car.model.toLowerCase() : '';
+                            const location = car.location ? car.location.toLowerCase() : '';
+                            return make.includes(searchTerm) || model.includes(searchTerm) || location.includes(searchTerm);
+                        });
+                    }
+                    if (state.brandFilter !== 'All') {
+                        filteredCars = filteredCars.filter(car => car.make === state.brandFilter);
+                    }
+                    if (state.fuelTypeFilter !== 'All') {
+                        filteredCars = filteredCars.filter(car => car.fuelType === state.fuelTypeFilter);
+                    }
+                    if (state.sortBy === 'Newest') {
+                        filteredCars.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+                    } else if (state.sortBy === 'PriceLow') {
+                        filteredCars.sort((a, b) => a.price - b.price);
+                    } else if (state.sortBy === 'PriceHigh') {
+                        filteredCars.sort((a, b) => b.price - a.price);
+                    }
+
+                    const uniqueBrands = ['All', ...new Set(state.cars.map(c => c.make))];
+                    const uniqueFuelTypes = ['All', ...new Set(state.cars.map(c => c.fuelType))];
+
+                    return `
+                        <div class="fade-in">
+                            <div class="hero-gradient rounded-xl p-8 md:p-12 text-center mb-8">
+                                <h2 class="text-5xl font-bold text-gray-900">Find Your Perfect Car</h2>
+                                <p class="text-lg text-gray-600 mt-2 max-w-2xl mx-auto">Browse our collection of quality vehicles. From budget-friendly options to luxury cars, find the perfect match for your needs.</p>
+                                <div class="mt-6 max-w-xl mx-auto relative">
+                                    <input type="text" id="search-input" placeholder="Search by brand, model, or location..." onkeyup="app.handleSearch(this.value)"
+                                        class="w-full p-4 pl-12 bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm" value="${state.searchTerm}">
+                                    <span class="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">⚲</span>
+                                </div>
+                            </div>
+
+                            <div class="flex flex-wrap items-center justify-between mb-6 gap-4">
+                                <div class="flex items-center space-x-2">
+                                    <select onchange="app.handleFilter('brand', this.value)" class="bg-white border border-gray-300 rounded-md p-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                        ${uniqueBrands.map(b => `<option value="${b}" ${state.brandFilter === b ? 'selected' : ''}>${b === 'All' ? 'All Brands' : b}</option>`).join('')}
+                                    </select>
+                                    <select onchange="app.handleFilter('fuel', this.value)" class="bg-white border border-gray-300 rounded-md p-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                        ${uniqueFuelTypes.map(f => `<option value="${f}" ${state.fuelTypeFilter === f ? 'selected' : ''}>${f === 'All' ? 'All Fuel Types' : f}</option>`).join('')}
+                                    </select>
+                                    <select onchange="app.handleFilter('sort', this.value)" class="bg-white border border-gray-300 rounded-md p-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                        <option value="Newest" ${state.sortBy === 'Newest' ? 'selected' : ''}>Newest First</option>
+                                        <option value="PriceLow" ${state.sortBy === 'PriceLow' ? 'selected' : ''}>Price: Low to High</option>
+                                        <option value="PriceHigh" ${state.sortBy === 'PriceHigh' ? 'selected' : ''}>Price: High to Low</option>
+                                    </select>
+                                </div>
+                                <div class="flex items-center space-x-2">
+                                    <span class="text-gray-600">${filteredCars.length} cars found</span>
+                                    <button onclick="app.handleFilter('layout', 'grid')" class="${state.layoutView === 'grid' ? 'bg-blue-600 text-white' : 'bg-white'} border border-gray-300 p-2 rounded-md">▦</button>
+                                    <button onclick="app.handleFilter('layout', 'list')" class="${state.layoutView === 'list' ? 'bg-blue-600 text-white' : 'bg-white'} border border-gray-300 p-2 rounded-md">☰</button>
+                                </div>
+                            </div>
+
+                            <div id="car-grid" class="${state.layoutView === 'grid' ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8' : 'space-y-4'}">
+                                ${filteredCars.length ? filteredCars.map(car => state.layoutView === 'grid' ? templates.carCard(car) : templates.carListItem(car)).join('') : '<p class="col-span-full text-center text-gray-500">No cars match your search.</p>'}
+                            </div>
+                        </div>
+                    `;
+                },
+                // Admin table view of car listings
+                adminListings: () => {
+                    const content = `
+                        <div class="fade-in">
+                            <div class="flex justify-between items-center mb-6">
+                                <h2 class="text-3xl font-bold text-gray-900">Car Listings</h2>
+                                <button onclick="app.navigateTo('addCar')" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg transition duration-300 flex items-center space-x-2">
+                                    <span>+</span>
+                                    <span>Add New Car</span>
+                                </button>
+                            </div>
+                            <div class="form-section p-0">
+                                <div class="overflow-x-auto">
+                                    <table class="w-full text-left">
+                                        <thead class="bg-gray-50">
+                                            <tr>
+                                                <th class="p-4 font-semibold">Car</th>
+                                                <th class="p-4 font-semibold">Price</th>
+                                                <th class="p-4 font-semibold">Location</th>
+                                                <th class="p-4 font-semibold">Status</th>
+                                                <th class="p-4 font-semibold">Created</th>
+                                                <th class="p-4 font-semibold">Actions</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            ${state.cars.map(car => `
+                                                <tr class="border-b hover:bg-gray-50">
+                                                    <td class="p-4">
+                                                        <div class="font-medium">${car.make} ${car.model}</div>
+                                                        <div class="text-sm text-gray-500">${car.year}</div>
+                                                    </td>
+                                                    <td class="p-4">₹${car.price.toLocaleString('en-IN')}</td>
+                                                    <td class="p-4">${car.location}</td>
+                                                    <td class="p-4">
+                                                        <div class="flex items-center space-x-2">
+                                                            <span class="px-2 py-1 text-xs font-semibold text-blue-800 bg-blue-100 rounded-full">${car.status}</span>
+                                                            ${car.featured ? '<span class="px-2 py-1 text-xs font-semibold text-yellow-800 bg-yellow-100 rounded-full">Featured</span>' : ''}
+                                                        </div>
+                                                    </td>
+                                                    <td class="p-4 text-sm">${new Date(car.created_at).toLocaleDateString('en-GB')}</td>
+                                                    <td class="p-4">
+                                                        <div class="flex items-center space-x-2">
+                                                            <button onclick="app.navigateTo('details', '${car.id}')" class="p-2 bg-gray-100 hover:bg-gray-200 rounded-md">👁</button>
+                                                            <button onclick="app.navigateTo('editCar', '${car.id}')" class="p-2 bg-gray-100 hover:bg-gray-200 rounded-md">✎</button>
+                                                            <button onclick="app.showDeleteModal('${car.id}', 'car')" class="p-2 bg-gray-100 hover:bg-gray-200 rounded-md">🗑</button>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            `).join('')}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    return templates.adminLayout(content);
+                },
+                // Public car card for grids
+                carCard: (car) => {
+                    return `
+                        <div class="bg-white rounded-xl shadow-lg overflow-hidden transition-shadow duration-300 hover:shadow-2xl flex flex-col">
+                            <div class="relative cursor-pointer" onclick="app.navigateTo('details', '${car.id}')">
+                                <img src="${car.imageUrls && car.imageUrls.length > 0 ? car.imageUrls[0] : 'https://placehold.co/600x400/e2e8f0/64748b?text=No+Image'}" alt="${car.make} ${car.model}" class="w-full h-56 object-cover" onerror="this.onerror=null;this.src='https://placehold.co/600x400/e2e8f0/64748b?text=Image+Error';">
+                                ${car.featured ? '<div class="absolute top-2 left-2 bg-yellow-400 text-gray-900 font-bold text-xs px-3 py-1 rounded-full">Featured</div>' : ''}
+                                <div class="absolute top-2 right-2 bg-blue-600 text-white font-bold text-sm px-4 py-1 rounded-full">₹${car.price.toLocaleString('en-IN')}</div>
+                            </div>
+                            <div class="p-4 flex flex-col flex-grow">
+                                <h3 class="text-xl font-bold text-gray-900">${car.make} ${car.model}</h3>
+                                <div class="flex items-center space-x-2 text-sm text-gray-600 my-2 flex-wrap gap-y-1">
+                                    <span class="bg-gray-200 px-2 py-1 rounded-md">${car.year}</span>
+                                    <span class="bg-gray-200 px-2 py-1 rounded-md">${car.fuelType}</span>
+                                    <span class="bg-gray-200 px-2 py-1 rounded-md">${car.transmission}</span>
+                                    ${car.status === 'Sold'
+                                        ? '<span class="px-2 py-1 rounded-md text-xs font-semibold text-red-800 bg-red-100">Sold</span>'
+                                        : '<span class="px-2 py-1 rounded-md text-xs font-semibold text-green-800 bg-green-100">Active</span>'
+                                    }
+                                </div>
+                                <div class="text-sm text-gray-500 mb-1">⚲ ${car.location}</div>
+                                <div class="text-sm text-gray-500 mb-4">${car.kilometers.toLocaleString('en-IN')} km driven</div>
+                                <div class="mt-auto flex space-x-2">
+                                    <button onclick="app.navigateTo('details', '${car.id}')" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg transition duration-300">View Details</button>
+                                    <button onclick="event.stopPropagation(); app.navigateTo('contact', '${car.id}')" class="w-auto bg-white border border-gray-300 hover:bg-gray-100 text-gray-800 font-bold py-2 px-4 rounded-lg transition duration-300">Contact</button>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                },
+                // Public car item for list view
+                carListItem: (car) => {
+                    return `
+                        <div class="bg-white rounded-xl shadow-lg overflow-hidden transition-shadow duration-300 hover:shadow-2xl flex flex-col md:flex-row">
+                            <img src="${car.imageUrls && car.imageUrls.length > 0 ? car.imageUrls[0] : 'https://placehold.co/600x400/e2e8f0/64748b?text=No+Image'}" alt="${car.make} ${car.model}" class="w-full md:w-1/3 h-56 md:h-auto object-cover" onerror="this.onerror=null;this.src='https://placehold.co/600x400/e2e8f0/64748b?text=Image+Error';">
+                            <div class="p-4 flex flex-col flex-grow">
+                                <div class="flex justify-between items-start">
+                                    <div>
+                                        <h3 class="text-xl font-bold text-gray-900">${car.make} ${car.model}</h3>
+                                        <div class="text-sm text-gray-500 mb-1">⚲ ${car.location}</div>
+                                    </div>
+                                    <div class="bg-blue-600 text-white font-bold text-lg px-4 py-1 rounded-full">₹${car.price.toLocaleString('en-IN')}</div>
+                                </div>
+                                <div class="flex items-center space-x-2 text-sm text-gray-600 my-2 flex-wrap gap-y-1">
+                                    <span class="bg-gray-200 px-2 py-1 rounded-md">${car.year}</span>
+                                    <span class="bg-gray-200 px-2 py-1 rounded-md">${car.fuelType}</span>
+                                    <span class="bg-gray-200 px-2 py-1 rounded-md">${car.transmission}</span>
+                                    <span class="bg-gray-200 px-2 py-1 rounded-md">${car.kilometers.toLocaleString('en-IN')} km</span>
+                                    ${car.status === 'Sold'
+                                        ? '<span class="px-2 py-1 rounded-md text-xs font-semibold text-red-800 bg-red-100">Sold</span>'
+                                        : '<span class="px-2 py-1 rounded-md text-xs font-semibold text-green-800 bg-green-100">Active</span>'
+                                    }
+                                </div>
+                                <p class="text-sm text-gray-600 flex-grow mb-4">${car.description.substring(0, 100)}...</p>
+                                <div class="mt-auto flex space-x-2">
+                                    <button onclick="app.navigateTo('details', '${car.id}')" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg transition duration-300">View Details</button>
+                                    <button onclick="event.stopPropagation(); app.navigateTo('contact', '${car.id}')" class="w-auto bg-white border border-gray-300 hover:bg-gray-100 text-gray-800 font-bold py-2 px-4 rounded-lg transition duration-300">Contact</button>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                },
+                // Car details view
+                details: () => {
+                    const car = state.cars.find(c => c.id == state.selectedCarId);
+                    if (!car) return `<p>Car not found.</p>`;
+                    return `
+                        <div class="fade-in max-w-5xl mx-auto bg-white p-6 sm:p-8 rounded-xl shadow-lg">
+                            <button onclick="app.navigateTo('listings')" class="mb-6 text-blue-600 hover:underline">← Back to Listings</button>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                                <div>
+                                    <img id="main-car-image" src="${car.imageUrls && car.imageUrls.length > 0 ? car.imageUrls[0] : 'https://placehold.co/600x400/e2e8f0/64748b?text=No+Image'}" alt="${car.make} ${car.model}" class="w-full h-auto object-cover rounded-lg shadow-md mb-4" onerror="this.onerror=null;this.src='https://placehold.co/600x400/e2e8f0/64748b?text=Image+Error';">
+                                    <div class="grid grid-cols-4 gap-2">
+                                        ${(car.imageUrls || []).map(url => `<img src="${url}" onclick="app.changeMainImage(event, '${url}')" class="h-20 w-full object-cover rounded-md cursor-pointer border-2 border-transparent hover:border-blue-500">`).join('')}
+                                    </div>
+                                </div>
+                                <div class="flex flex-col">
+                                    <h2 class="text-4xl font-bold text-gray-900">${car.make} ${car.model}</h2>
+                                    <p class="text-xl text-gray-500 mb-4">${car.year} • ${car.location}</p>
+                                    <p class="text-5xl font-bold text-blue-700 mb-6">₹${car.price.toLocaleString('en-IN')}</p>
+                                    <div class="space-y-3 text-lg border-t pt-6">
+                                        <p><strong>Reg. Number:</strong> ${car.registrationNumber}</p>
+                                        <p><strong>Transmission:</strong> ${car.transmission}</p>
+                                        <p><strong>Fuel Type:</strong> ${car.fuelType}</p>
+                                        <p><strong>Kilometers:</strong> ${car.kilometers.toLocaleString('en-IN')} km</p>
+                                    </div>
+                                    <div class="mt-auto flex flex-col space-y-3 pt-6">
+                                        <button onclick="app.navigateTo('contact', '${car.id}')" class="w-full bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-4 rounded-lg transition duration-300 text-lg">
+                                            Contact Seller
+                                        </button>
+                                        ${state.user ? `
+                                        <div class="flex space-x-3">
+                                            <button onclick="app.navigateTo('editCar', '${car.id}')" class="w-full bg-yellow-500 hover:bg-yellow-600 text-white font-bold py-3 px-4 rounded-lg transition duration-300">Edit</button>
+                                            <button onclick="app.showDeleteModal('${car.id}', 'car')" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-4 rounded-lg transition duration-300">Delete</button>
+                                        </div>` : ''}
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="mt-8 border-t pt-6">
+                                <h3 class="text-2xl font-semibold mb-2">Description</h3>
+                                <p class="text-gray-700 whitespace-pre-wrap mb-6">${car.description}</p>
+                                <h3 class="text-2xl font-semibold mb-4">Features</h3>
+                                <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+                                    ${(car.features || []).map(feature => `<div class="bg-blue-50 text-blue-800 text-sm font-medium px-4 py-2 rounded-full text-center">${feature}</div>`).join('')}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                },
+                // Admin form for adding/editing a car
+                carForm: (isEdit) => {
+                    const car = isEdit ? state.cars.find(c => c.id == state.selectedCarId) : {};
+                    if(isEdit && !car) return `<p>Car not found for editing.</p>`;
+                    const title = isEdit ? 'Edit Car Details' : 'Add a New Car';
+                    return templates.adminLayout(`
+                        <div class="fade-in max-w-4xl mx-auto">
+                            <h2 class="text-3xl font-bold mb-6 text-gray-900">${title}</h2>
+                            <form id="car-form" class="space-y-8">
+                                
+                                <div class="form-section">
+                                    <h3 class="text-xl font-semibold mb-4 border-b pb-2">Basic Information</h3>
+                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                        <input type="text" name="make" value="${car.make || ''}" placeholder="Brand, e.g., Maruti Suzuki" required class="w-full p-3 bg-gray-50 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                        <input type="text" name="model" value="${car.model || ''}" placeholder="Model, e.g., Swift" required class="w-full p-3 bg-gray-50 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                        <input type="number" name="year" value="${car.year || ''}" placeholder="Year, e.g., 2025" required class="w-full p-3 bg-gray-50 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                        <input type="text" name="registrationNumber" value="${car.registrationNumber || ''}" placeholder="Registration Number, e.g., MH01AB1234" required class="w-full p-3 bg-gray-50 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                        
+                                        <select name="fuelType" class="w-full p-3 bg-gray-50 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                            <option value="Petrol" ${car.fuelType === 'Petrol' ? 'selected' : ''}>Petrol</option>
+                                            <option value="Diesel" ${car.fuelType === 'Diesel' ? 'selected' : ''}>Diesel</option>
+                                            <option value="Electric" ${car.fuelType === 'Electric' ? 'selected' : ''}>Electric</option>
+                                            <option value="Hybrid" ${car.fuelType === 'Hybrid' ? 'selected' : ''}>Hybrid</option>
+                                        </select>
+                                        
+                                        <select name="transmission" class="w-full p-3 bg-gray-50 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                            <option value="Automatic" ${car.transmission === 'Automatic' ? 'selected' : ''}>Automatic</option>
+                                            <option value="Manual" ${car.transmission === 'Manual' ? 'selected' : ''}>Manual</option>
+                                        </select>
+                                        
+                                        <select name="ownerType" class="w-full p-3 bg-gray-50 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                            <option value="First" ${car.ownerType === 'First' ? 'selected' : ''}>First</option>
+                                            <option value="Second" ${car.ownerType === 'Second' ? 'selected' : ''}>Second</option>
+                                            <option value="Third" ${car.ownerType === 'Third' ? 'selected' : ''}>Third</option>
+                                        </select>
+                                        
+                                        <input type="text" name="location" value="${car.location || ''}" placeholder="Location, e.g., Mumbai, Maharashtra" required class="w-full p-3 bg-gray-50 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                    </div>
+                                </div>
+
+                                <div class="form-section">
+                                    <h3 class="text-xl font-semibold mb-4 border-b pb-2">Pricing & Details</h3>
+                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                        <input type="number" name="price" value="${car.price || ''}" placeholder="Price (₹)" required class="w-full p-3 bg-gray-50 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                        <input type="number" name="kilometers" value="${car.kilometers || ''}" placeholder="Kilometers Driven" required class="w-full p-3 bg-gray-50 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                    </div>
+                                    <textarea name="description" placeholder="Describe the car's condition..." rows="4" required class="mt-6 w-full p-3 bg-gray-50 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500">${car.description || ''}</textarea>
+                                </div>
+
+                                <div class="form-section">
+                                    <h3 class="text-xl font-semibold mb-4 border-b pb-2">Features</h3>
+                                    <div id="features-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+                                        ${ALL_FEATURES.map(f => `
+                                            <label class="flex items-center space-x-2 cursor-pointer">
+                                                <input type="checkbox" name="features" value="${f}" ${(car.features && car.features.includes(f)) ? 'checked' : ''} class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                                <span>${f}</span>
+                                            </label>
+                                        `).join('')}
+                                    </div>
+                                </div>
+                                
+                                <div class="form-section">
+                                    <h3 class="text-xl font-semibold mb-4 border-b pb-2">Images</h3>
+                                    <p class="text-sm text-gray-500 mb-2">Upload new images to replace existing ones. If no new images are uploaded, the current ones will be kept.</p>
+                                    <input type="file" name="imageFiles" id="imageFiles" accept="image/*" multiple onchange="app.previewImages(event)" class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer">
+                                    <div id="image-preview-grid" class="mt-4 grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-4">
+                                        ${(car.imageUrls || []).map(url => `<img src="${url}" class="h-24 w-full object-cover rounded-lg shadow-md">`).join('')}
+                                    </div>
+                                </div>
+
+                                <div class="form-section">
+                                    <h3 class="text-xl font-semibold mb-4 border-b pb-2">Status & Settings</h3>
+                                    <div class="flex items-center space-x-8">
+                                        <select name="status" class="w-full max-w-xs p-3 bg-gray-50 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                            <option value="Active" ${car.status === 'Active' ? 'selected' : ''}>Active</option>
+                                            <option value="Sold" ${car.status === 'Sold' ? 'selected' : ''}>Sold</option>
+                                        </select>
+                                        <label class="flex items-center space-x-3 cursor-pointer">
+                                            <input type="checkbox" name="featured" ${car.featured ? 'checked' : ''} class="h-5 w-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                            <span class="font-medium">Featured Car</span>
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <div class="flex justify-end space-x-4">
+                                    <button type="button" onclick="app.navigateTo('listings')" class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold py-3 px-8 rounded-lg transition duration-300">Cancel</button>
+                                    <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-lg transition duration-300">${isEdit ? 'Update Car' : 'Add Car'}</button>
+                                </div>
+                            </form>
+                        </div>
+                    `);
+                },
+                // Admin login view
+                adminLogin: () => {
+                    return `
+                        <div class="fade-in max-w-md mx-auto bg-white p-8 rounded-xl shadow-lg mt-10">
+                            <h2 class="text-3xl font-bold mb-6 text-center text-gray-900">Admin Login</h2>
+                             <div id="login-error" class="hidden text-red-500 bg-red-100 p-3 rounded-lg mb-4 text-center"></div>
+                            <form onsubmit="app.login(event)" class="space-y-6">
+                                <input id="email" type="email" placeholder="Admin Email" required class="w-full p-3 bg-gray-50 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                <input id="password" type="password" placeholder="Password" required class="w-full p-3 bg-gray-50 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg transition duration-300 text-lg">Login</button>
+                            </form>
+                        </div>
+                    `;
+                },
+                // Public contact form
+                contactForm: () => {
+                    const car = state.cars.find(c => c.id == state.selectedCarId);
+                    if (!car) return `<p>Car not found.</p>`;
+                    return `
+                        <div class="fade-in max-w-6xl mx-auto">
+                            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                                <div class="lg:col-span-2">
+                                    <div class="form-section">
+                                        <h3 class="text-xl font-semibold mb-4">Inquire About This Car</h3>
+                                        <div class="bg-blue-50 p-4 rounded-lg mb-6">
+                                            <h4 class="font-bold text-lg text-blue-800">${car.make} ${car.model} (${car.year})</h4>
+                                            <p class="text-blue-600 font-semibold">₹${car.price.toLocaleString('en-IN')}</p>
+                                        </div>
+                                        <form onsubmit="app.handleContactSubmit(event)" class="space-y-4">
+                                            <div>
+                                                <label class="font-medium">Name *</label>
+                                                <input type="text" name="name" placeholder="Your full name" required class="mt-1 w-full p-3 bg-gray-50 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                            </div>
+                                            <div>
+                                                <label class="font-medium">Email *</label>
+                                                <input type="email" name="email" placeholder="your@example.com" required class="mt-1 w-full p-3 bg-gray-50 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                            </div>
+                                            <div>
+                                                <label class="font-medium">Phone</label>
+                                                <input type="tel" name="phone" placeholder="+91 98765 43210" class="mt-1 w-full p-3 bg-gray-50 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                            </div>
+                                            <div>
+                                                <label class="font-medium">Message *</label>
+                                                <textarea name="message" rows="5" required class="mt-1 w-full p-3 bg-gray-50 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500">Hi, I'm interested in the ${car.make} ${car.model} (${car.year}). Please provide more details.</textarea>
+                                            </div>
+                                            <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg transition duration-300 text-lg flex items-center justify-center space-x-2">
+                                                <span>➤</span>
+                                                <span>Send Message</span>
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
+                                <div class="space-y-8">
+                                    <div class="form-section">
+                                        <h3 class="text-xl font-semibold mb-4">Get In Touch</h3>
+                                        <div class="space-y-4 text-gray-700">
+                                            <p><strong>Name:</strong><br>Muzaffar Shaikh</p>
+                                            <p><strong>Phone:</strong><br>+91 70209 11368<br>+91 9011125333</p>
+                                            <p><strong>Email:</strong><br>mmmotors1234@gmail.com</p>
+                                            <p><strong>Address:</strong><br>Star Motors Azadnagar, Shahupuri, Molacha Odha Satara, Maharashtra 415002</p>
+                                        </div>
+                                    </div>
+                                    <div class="form-section">
+                                        <h3 class="text-xl font-semibold mb-4">Business Hours</h3>
+                                        <div class="space-y-2 text-gray-700">
+                                            <p class="flex justify-between"><span>Monday - Friday</span> <span>9:00 AM - 7:00 PM</span></p>
+                                            <p class="flex justify-between"><span>Saturday</span> <span>9:00 AM - 6:00 PM</span></p>
+                                            <p class="flex justify-between"><span>Sunday</span> <span>10:00 AM - 4:00 PM</span></p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                },
+                // Admin table view for inquiries
+                inquiries: () => {
+                    const content = `
+                        <div class="fade-in">
+                            <h2 class="text-3xl font-bold mb-6 text-gray-900">Customer Inquiries</h2>
+                            <div class="form-section p-0">
+                                <div class="overflow-x-auto">
+                                    <table class="w-full text-left">
+                                        <thead class="bg-gray-50">
+                                            <tr>
+                                                <th class="p-4 font-semibold">Customer</th>
+                                                <th class="p-4 font-semibold">Contact</th>
+                                                <th class="p-4 font-semibold">Message</th>
+                                                <th class="p-4 font-semibold">Status</th>
+                                                <th class="p-4 font-semibold">Date</th>
+                                                <th class="p-4 font-semibold">Actions</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            ${state.inquiries.map(inq => `
+                                                <tr class="border-b hover:bg-gray-50">
+                                                    <td class="p-4 align-top">
+                                                        <div class="font-medium">${inq.customerName}</div>
+                                                        <div class="text-sm text-gray-500">${inq.customerEmail}</div>
+                                                    </td>
+                                                    <td class="p-4 align-top">${inq.customerPhone}</td>
+                                                    <td class="p-4 text-sm max-w-xs align-top">${inq.message}</td>
+                                                    <td class="p-4 align-top">
+                                                        <span class="px-2 py-1 text-xs font-semibold text-blue-800 bg-blue-100 rounded-full">${inq.status}</span>
+                                                    </td>
+                                                    <td class="p-4 text-sm align-top">${new Date(inq.created_at).toLocaleDateString('en-GB')}</td>
+                                                    <td class="p-4 align-top">
+                                                        <div class="flex items-center space-x-2">
+                                                            <button class="bg-white border border-gray-300 hover:bg-gray-100 text-gray-800 font-semibold py-1 px-3 rounded-md text-sm">Reply</button>
+                                                            <button onclick="app.showDeleteModal('${inq.id}', 'inquiry')" class="bg-red-500 hover:bg-red-600 text-white font-semibold py-1 px-3 rounded-md text-sm">Delete</button>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            `).join('')}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    return templates.adminLayout(content);
+                }
+            };
+
+            // --- RENDER & LOGIC ---
+            const render = () => {
+                const mainContent = document.getElementById('main-content');
+                const mainHeader = document.getElementById('main-header');
+
+                mainHeader.classList.toggle('hidden', !!state.user);
+                
+                let viewToRender;
+
+                if (state.isLoading) {
+                    viewToRender = templates.loader();
+                } else if (state.user) {
+                    switch(state.adminView) {
+                        case 'overview': viewToRender = templates.adminOverview(); break;
+                        case 'listings': viewToRender = templates.adminListings(); break;
+                        case 'inquiries': viewToRender = templates.inquiries(); break;
+                        case 'addCar': viewToRender = templates.carForm(false); break;
+                        case 'editCar': viewToRender = templates.carForm(true); break;
+                        case 'details': viewToRender = templates.details(); break;
+                        case 'contact': viewToRender = templates.contactForm(); break;
+                        default: viewToRender = templates.adminOverview();
+                    }
+                } else {
+                     switch (state.currentView) {
+                        case 'dashboard': viewToRender = templates.dashboard(); break;
+                        case 'listings': viewToRender = templates.listings(); break;
+                        case 'details': viewToRender = templates.details(); break;
+                        case 'adminLogin': viewToRender = templates.adminLogin(); break;
+                        case 'contact': viewToRender = templates.contactForm(); break;
+                        default: viewToRender = templates.dashboard();
+                    }
+                }
+                mainContent.innerHTML = viewToRender;
+
+                // Post-render actions
+                if (!state.isLoading && state.currentView === 'dashboard' && !state.user) {
+                    renderPriceChart();
+                }
+                if (state.currentView === 'adminLogin' && state.loginError) {
+                    const errorDiv = document.getElementById('login-error');
+                    if(errorDiv) {
+                        errorDiv.textContent = state.loginError;
+                        errorDiv.classList.remove('hidden');
+                    }
+                }
+                // Add event listener to car form if it exists
+                const carForm = document.getElementById('car-form');
+                if (carForm) {
+                    const isEdit = carForm.querySelector('button[type="submit"]').textContent.includes('Update');
+                    carForm.addEventListener('submit', (event) => app.handleCarFormSubmit(event, isEdit));
+                }
+                updateNav();
+            };
+
+            const updateNav = () => {
+                document.querySelectorAll('#main-nav a').forEach(a => {
+                    a.classList.toggle('nav-active', a.dataset.view === state.currentView);
+                });
+
+                const adminLoginBtn = document.getElementById('admin-login-btn');
+                const adminControls = document.getElementById('admin-controls');
+                if (state.user) {
+                    adminLoginBtn.classList.add('hidden');
+                    adminControls.classList.remove('hidden');
+                    adminControls.classList.add('flex');
+                } else {
+                    adminLoginBtn.classList.remove('hidden');
+                    adminControls.classList.add('hidden');
+                    adminControls.classList.remove('flex');
+                }
+            };
+            
+            const renderPriceChart = () => {
+                if (state.charts.priceChart) {
+                    state.charts.priceChart.destroy();
+                }
+                const ctx = document.getElementById('price-chart')?.getContext('2d');
+                if(!ctx || state.cars.length === 0) return;
+                
+                const makes = [...new Set(state.cars.map(car => car.make))];
+                const avgPrices = makes.map(make => {
+                    const carsOfMake = state.cars.filter(car => car.make === make);
+                    const total = carsOfMake.reduce((sum, car) => sum + car.price, 0);
+                    return total / carsOfMake.length;
+                });
+
+                state.charts.priceChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: makes,
+                        datasets: [{
+                            label: 'Average Price (₹)',
+                            data: avgPrices,
+                            backgroundColor: 'rgba(59, 130, 246, 0.6)',
+                            borderColor: 'rgba(59, 130, 246, 1)',
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: { y: { beginAtZero: true, ticks: { callback: value => '₹' + value.toLocaleString('en-IN') } } },
+                        plugins: { legend: { display: false }, tooltip: { callbacks: { label: context => `Avg. Price: ₹${context.parsed.y.toLocaleString('en-IN')}` } } }
+                    }
+                });
+            };
+
+            // --- DATA FETCHING ---
+            async function fetchAllData() {
+                state.isLoading = true;
+                render();
+                
+                const { data: cars, error: carsError } = await supabase.from('cars').select('*').order('created_at', { ascending: false });
+                const { data: inquiries, error: inquiriesError } = await supabase.from('inquiries').select('*').order('created_at', { ascending: false });
+
+                if (carsError) console.error('Error fetching cars:', carsError.message);
+                if (inquiriesError) console.error('Error fetching inquiries:', inquiriesError.message);
+
+                state.cars = cars || [];
+                state.inquiries = inquiries || [];
+                state.isLoading = false;
+                render();
+            }
+
+            // --- PUBLIC API ---
+            this.init = async () => {
+                if (!supabase) {
+                    document.getElementById('main-content').innerHTML = `<div class="text-center text-red-500 p-8">Error connecting to Supabase. Please check your URL and Key.</div>`;
+                    return;
+                }
+
+                document.getElementById('main-nav').addEventListener('click', (e) => {
+                    if (e.target.tagName === 'A') {
+                        e.preventDefault();
+                        this.navigateTo(e.target.dataset.view);
+                    }
+                });
+                document.getElementById('confirm-delete-btn').addEventListener('click', this.confirmDelete);
+
+
+                supabase.auth.onAuthStateChange((event, session) => {
+                    const userJustSignedOut = state.user && !session;
+                    state.user = session?.user || null;
+                    
+                    if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN') {
+                        fetchAllData();
+                    } else if (event === 'SIGNED_OUT') {
+                        state.cars = [];
+                        state.inquiries = [];
+                        state.currentView = 'dashboard';
+                        state.isLoading = false;
+                        render();
+                    }
+                });
+
+                const { data: { session } } = await supabase.auth.getSession();
+                state.user = session?.user || null;
+                await fetchAllData();
+            };
+            
+            this.setAdminView = (view) => {
+                state.adminView = view;
+                render();
+            };
+
+            this.navigateTo = (view, id = null) => {
+                if (state.user) {
+                    state.adminView = view;
+                } else {
+                    state.currentView = view;
+                }
+                state.selectedCarId = id;
+                if (view !== 'adminLogin') {
+                    state.loginError = null;
+                }
+                render();
+                window.scrollTo(0, 0);
+            };
+
+            this.handleSearch = (term) => {
+                // Clear the previous timeout to reset the timer
+                clearTimeout(debounceTimeout);
+                
+                // Set a new timeout
+                debounceTimeout = setTimeout(() => {
+                    state.searchTerm = term;
+                    
+                    // If we are not on the listings page (e.g., on the dashboard), navigate there.
+                    // Otherwise, if we are already on the listings page, just re-render it with the new filter.
+                    if (state.currentView !== 'listings' && !(state.user && state.adminView === 'listings')) {
+                         this.navigateTo('listings');
+                    } else {
+                         render();
+                    }
+                }, 300); // 300ms delay
+            };
+            
+            this.handleFilter = (type, value) => {
+                if (type === 'brand') state.brandFilter = value;
+                if (type === 'fuel') state.fuelTypeFilter = value;
+                if (type === 'sort') state.sortBy = value;
+                if (type === 'layout') state.layoutView = value;
+                this.navigateTo('listings');
+            };
+            
+            this.handleCarFormSubmit = async (event, isEdit) => {
+                event.preventDefault();
+                const form = event.target;
+                const submitButton = form.querySelector('button[type="submit"]');
+                submitButton.disabled = true;
+                submitButton.textContent = 'Saving...';
+
+                const formData = new FormData(form);
+                const carData = {};
+                for (let [key, value] of formData.entries()) {
+                    if (key !== 'features' && key !== 'imageFiles') {
+                        carData[key] = value;
+                    }
+                }
+                
+                carData.features = formData.getAll('features');
+                carData.featured = formData.has('featured');
+                carData.price = Number(carData.price);
+                carData.year = Number(carData.year);
+                carData.kilometers = Number(carData.kilometers);
+                
+                // Handle Image Uploads to Supabase Storage
+                const imageFiles = form.querySelector('#imageFiles').files;
+                let uploadedImageUrls = [];
+                if (imageFiles.length > 0) {
+                    for (const file of imageFiles) {
+                        const fileName = `${Date.now()}-${file.name}`;
+                        const { data, error } = await supabase.storage.from('car-images').upload(fileName, file);
+                        if (error) {
+                            console.error('Error uploading image:', error);
+                            alert('Error uploading image: ' + error.message);
+                            submitButton.disabled = false;
+                            submitButton.textContent = isEdit ? 'Update Car' : 'Add Car';
+                            return;
+                        }
+                        const { data: { publicUrl } } = supabase.storage.from('car-images').getPublicUrl(fileName);
+                        uploadedImageUrls.push(publicUrl);
+                    }
+                    carData.imageUrls = uploadedImageUrls;
+                } else if (isEdit) {
+                    const existingCar = state.cars.find(c => c.id == state.selectedCarId);
+                    carData.imageUrls = existingCar.imageUrls || [];
+                }
+                
+                try {
+                    if (isEdit) {
+                        const { error } = await supabase.from('cars').update(carData).eq('id', state.selectedCarId);
+                        if (error) throw error;
+                    } else {
+                        const { error } = await supabase.from('cars').insert([carData]);
+                        if (error) throw error;
+                    }
+                    await fetchAllData();
+                    this.navigateTo('listings');
+                } catch (error) {
+                    console.error("Error saving car data:", error);
+                    // This new error handling provides a more specific guide to the user.
+                    if (error.message.includes("column") && error.message.includes("does not exist")) {
+                        const missingColumn = error.message.match(/column "(\w+)"/);
+                        const columnName = missingColumn ? missingColumn[1] : 'unknown';
+                        alert(`Database Error: The column "${columnName}" is missing from your 'cars' table. Please add it in your Supabase SQL Editor.`);
+                        console.error(`DATABASE FIX: Run this command in your Supabase SQL Editor: ALTER TABLE public.cars ADD COLUMN "${columnName}" TEXT;`);
+                    } else {
+                        alert("There was an error saving the car data: " + error.message);
+                    }
+                } finally {
+                    submitButton.disabled = false;
+                    submitButton.textContent = isEdit ? 'Update Car' : 'Add Car';
+                }
+            };
+
+            this.previewImages = (event) => {
+                const previewGrid = document.getElementById('image-preview-grid');
+                if (!previewGrid) return;
+                previewGrid.innerHTML = ''; 
+                const files = event.target.files;
+                if (files.length === 0) return;
+                Array.from(files).forEach(file => {
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        const img = document.createElement('img');
+                        img.src = e.target.result;
+                        img.className = 'h-24 w-full object-cover rounded-lg shadow-md';
+                        previewGrid.appendChild(img);
+                    };
+                    reader.readAsDataURL(file);
+                });
+            };
+
+            this.changeMainImage = (event, url) => {
+                const mainImage = document.getElementById('main-car-image');
+                if (mainImage) mainImage.src = url;
+                const thumbnails = event.target.parentElement.children;
+                for (let thumb of thumbnails) {
+                    thumb.classList.remove('border-blue-500');
+                    thumb.classList.add('border-transparent');
+                }
+                event.target.classList.remove('border-transparent');
+                event.target.classList.add('border-blue-500');
+            };
+            
+            this.showDeleteModal = (id, type) => {
+                state.itemToDelete = { id, type };
+                const modal = document.getElementById('delete-modal');
+                const title = document.getElementById('delete-modal-title');
+                const text = document.getElementById('delete-modal-text');
+
+                if (type === 'car') {
+                    title.textContent = 'Delete Car Listing?';
+                    text.textContent = 'This will permanently delete the car listing and all its images from storage.';
+                } else if (type === 'inquiry') {
+                    title.textContent = 'Delete Inquiry?';
+                    text.textContent = 'This will permanently remove the customer inquiry.';
+                }
+                modal.classList.remove('hidden');
+            };
+
+            this.cancelDelete = () => {
+                state.itemToDelete = null;
+                document.getElementById('delete-modal').classList.add('hidden');
+            };
+
+            this.confirmDelete = async () => {
+                if (!state.itemToDelete) return;
+                const { id, type } = state.itemToDelete;
+                
+                try {
+                    if (type === 'car') {
+                        // First, delete images from storage if they exist
+                        const carToDelete = state.cars.find(c => c.id == id);
+                        if (carToDelete && carToDelete.imageUrls && carToDelete.imageUrls.length > 0) {
+                            const filePaths = carToDelete.imageUrls.map(url => {
+                                const parts = url.split('/');
+                                return parts[parts.length - 1]; // Get the file name from the URL
+                            });
+                            const { error: storageError } = await supabase.storage.from('car-images').remove(filePaths);
+                            if (storageError) console.error("Could not delete images, but proceeding with DB record deletion:", storageError);
+                        }
+                        // Then, delete the record from the database
+                        const { error } = await supabase.from('cars').delete().eq('id', id);
+                        if (error) throw error;
+                    } else if (type === 'inquiry') {
+                        const { error } = await supabase.from('inquiries').delete().eq('id', id);
+                        if (error) throw error;
+                    }
+                    this.cancelDelete();
+                    await fetchAllData(); // Refresh data from the database
+                } catch (error) {
+                    console.error(`Error deleting ${type}:`, error);
+                    alert(`Could not delete the ${type}. Please try again.`);
+                }
+            };
+            
+            this.login = async (event) => {
+                event.preventDefault();
+                state.loginError = null;
+                const email = document.getElementById('email').value;
+                const password = document.getElementById('password').value;
+                const { error } = await supabase.auth.signInWithPassword({ email, password });
+
+                if (error) {
+                    state.loginError = "Login failed: " + error.message;
+                    render();
+                } else {
+                    this.navigateTo('overview');
+                }
+            };
+            
+            this.logout = async () => {
+                await supabase.auth.signOut();
+            };
+
+            this.handleContactSubmit = async (event) => {
+                event.preventDefault();
+                const formData = new FormData(event.target);
+                const inquiryData = {
+                    customerName: formData.get('name'),
+                    customerEmail: formData.get('email'),
+                    customerPhone: formData.get('phone'),
+                    message: formData.get('message'),
+                    status: 'new',
+                    carId: state.selectedCarId
+                };
+                
+                const { error } = await supabase.from('inquiries').insert([inquiryData]);
+                if (error) {
+                    console.error("Error submitting inquiry:", error);
+                    alert("Sorry, there was an error sending your message. Please try again.");
+                } else {
+                    alert('Thank you for your message! The admin has been notified.');
+                    this.navigateTo('details', state.selectedCarId);
+                }
+            };
+        };
+
+        // Create an instance of the app and initialize it when the DOM is ready.
+        window.app = new App();
+        document.addEventListener('DOMContentLoaded', window.app.init);
+    </script>
+</body>
+</html>
